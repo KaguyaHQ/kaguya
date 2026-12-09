@@ -1,7 +1,7 @@
 [tools]
 erlang = "27.3.4.17"
 elixir = "1.20.4-otp-27"
-"github:meilisearch/meilisearch" = { version = "1.12.8", exe = "meilisearch" }
+"github:meilisearch/meilisearch" = { version = "1.12.8", bin = "meilisearch" }
 
 [env]
 _.file = ".env"
