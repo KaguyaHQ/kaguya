@@ -174,6 +174,25 @@ defmodule Kaguya.Lists.CharacterListsTest do
     refute nukige_list.id in visible_ids
   end
 
+  test "home feed includes character lists through allowed VNs", %{
+    user: user,
+    characters: [c1, c2 | _]
+  } do
+    safe_vn = insert_vn!(:vn)
+    nukige = insert_vn!(:nukige)
+    link!(c1, safe_vn)
+    link!(c2, nukige)
+
+    safe_list = character_list!(user, [c1])
+    nukige_list = character_list!(user, [c2])
+
+    assert {:ok, %{items: items}} = Kaguya.Feed.get_feed(nil, nil, 50)
+    feed_list_ids = for %List{id: id} <- items, do: id
+
+    assert safe_list.id in feed_list_ids
+    refute nukige_list.id in feed_list_ids
+  end
+
   test "batch_list_characters_for_lists returns leading characters per list", %{
     user: user,
     characters: [c1, c2, c3]

@@ -1,7 +1,7 @@
 defmodule Kaguya.Feed do
   @moduledoc """
   Activity feed for the visual novel surface.
-  Combines VN reviews, VN lists, and discussion posts
+  Combines VN reviews, VN and character lists, and discussion posts
   (ordered by last activity timestamp).
   """
 
@@ -18,11 +18,12 @@ defmodule Kaguya.Feed do
   @feed_post_categories ~w(general announcements site_discussions visual_novel producer character)a
 
   @doc """
-  Returns a mixed feed of VN reviews, VN lists, and discussion posts,
+  Returns a mixed feed of VN reviews, VN and character lists, and discussion posts,
   ordered by activity timestamp.
 
   - Reviews: ordered by inserted_at
-  - Lists: ordered by last_activity_at (when VNs were added/removed)
+  - Lists: ordered by last_activity_at (when items were added/removed).
+    Character lists qualify through the VNs their characters appear in.
   - Posts: ordered by last_comment_at (latest reply or original creation)
     — all categories except `:user`. VN-scoped posts are filtered by
     `allowed_categories`; non-VN posts pass through.
@@ -51,14 +52,7 @@ defmodule Kaguya.Feed do
       Lists.List
       |> where([l], l.is_public == true)
       |> filter_hidden_lists(viewer_id)
-      |> where(
-        [l],
-        fragment(
-          "EXISTS (SELECT 1 FROM list_items li JOIN visual_novels vn ON vn.id = li.visual_novel_id WHERE li.list_id = ? AND vn.title_category = ANY(?))",
-          l.id,
-          ^Enum.map(allowed, &to_string/1)
-        )
-      )
+      |> Lists.Query.filter_by_allowed_categories(allowed)
       |> select([l], %{
         type: ^"list",
         id: l.id,
