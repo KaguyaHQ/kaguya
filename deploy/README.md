@@ -115,6 +115,29 @@ ssh -t deploy@$HETZNER_HOST 'cd /home/deploy/kaguya && docker compose exec kaguy
 ./scripts/rollback.sh <sha>     # roll back to a specific build
 ```
 
+## Removing a cover image
+
+For privacy or takedown requests, `Kaguya.Covers.remove_cover/2` deletes a VN
+cover's row, likes, stored variants and archived original, promotes the next
+cover (or leaves none), purges Cloudflare and reindexes search. Find the image
+ID in the cover URL (`images.kaguya.io/visual_novels/<id>-256w.webp`).
+
+```bash
+# Dry run (default): prints what would change, touches nothing
+ssh deploy@$HETZNER_HOST 'cd /home/deploy/kaguya && docker compose exec kaguya \
+  /app/bin/kaguya rpc "Kaguya.Covers.remove_cover(\"<image-id>\") |> IO.inspect()"'
+
+# Execute after reviewing the dry run
+ssh deploy@$HETZNER_HOST 'cd /home/deploy/kaguya && docker compose exec kaguya \
+  /app/bin/kaguya rpc "Kaguya.Covers.remove_cover(\"<image-id>\", dry_run: false) |> IO.inspect()"'
+```
+
+`{:ok, result}` means everything succeeded. `{:error, {:incomplete, result}}`
+means the database change went through but a file deletion or the purge failed;
+`result.deleted` and `result.purge` say which. Afterwards, check that the image
+URLs return 404. If VNDB still hosts the image, the dump sync can re-import it
+when the VN has no cover, so ask the requester to contact VNDB as well.
+
 ## Environment variables
 
 See `.env.example` for the full list. Runtime essentials:

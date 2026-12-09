@@ -12,6 +12,7 @@ defmodule Kaguya.Covers do
   alias Kaguya.Covers.ImageLike
   alias Kaguya.Activities
   alias Kaguya.Cdn
+  alias Kaguya.Images
   alias Kaguya.SearchIndex
 
   @doc """
@@ -350,6 +351,126 @@ defmodule Kaguya.Covers do
     reindex_vn(visual_novel_id)
     purge_vn_cdn(visual_novel_id)
     {:ok, true}
+  end
+
+  @doc """
+  Permanently remove a cover image, e.g. for a privacy or takedown request.
+
+  Dry run by default: returns a report of what would change and touches
+  nothing. With `dry_run: false` it, in order:
+
+    1. promotes the VN's next cover (most liked, then most VNDB votes) if this
+       one was primary, or leaves the VN without a cover; unpins it if pinned,
+    2. deletes the cover's likes and its `vn_images` row,
+    3. deletes every stored variant and any archived original,
+    4. purges the variant URLs from Cloudflare and waits for the result,
+    5. reindexes the VN in search.
+
+  Run it in production with `bin/kaguya rpc` (see `deploy/README.md`).
+
+  Options (for tests): `:storage` – module with `exists?/1` and `delete/1`
+  (default `Kaguya.ImageStorage`); `:purge` – 1-arity function
+  (default `&Kaguya.Cdn.purge_urls_sync/1`).
+  """
+  def remove_cover(vn_image_id, opts \\ []) do
+    storage = Keyword.get(opts, :storage, Kaguya.ImageStorage)
+    purge = Keyword.get(opts, :purge, &Cdn.purge_urls_sync/1)
+
+    with {:ok, cover} <- fetch_cover(vn_image_id) do
+      plan = removal_plan(cover, storage)
+
+      if Keyword.get(opts, :dry_run, true) do
+        {:ok, Map.put(plan, :dry_run, true)}
+      else
+        execute_removal(cover, plan, storage, purge)
+      end
+    end
+  end
+
+  defp fetch_cover(id) do
+    case Ecto.UUID.cast(id) do
+      {:ok, uuid} ->
+        case Repo.get(Image, uuid) do
+          nil -> {:error, :not_found}
+          cover -> {:ok, cover}
+        end
+
+      :error ->
+        {:error, :invalid_id}
+    end
+  end
+
+  defp removal_plan(cover, storage) do
+    vn = Repo.get!(VisualNovel, cover.visual_novel_id)
+    primary? = vn.primary_image_id == cover.id
+    variant_keys = for s <- Images.suffixes(:vn_cover), do: Images.key(:vn_cover, cover.id, s)
+    archive_key = Images.archive_key(:vn_cover, cover.id)
+
+    %{
+      vn: %{id: vn.id, slug: vn.slug, title: vn.title},
+      cover_id: cover.id,
+      vndb_cv_id: cover.vndb_cv_id,
+      primary?: primary?,
+      pinned?: primary? and vn.is_cover_pinned,
+      likes: Repo.aggregate(from(l in ImageLike, where: l.vn_image_id == ^cover.id), :count),
+      replacement: if(primary?, do: next_cover(vn.id, cover.id)),
+      objects: Map.new([archive_key | variant_keys], &{&1, storage.exists?(&1)}),
+      purge_urls: Enum.map(variant_keys, &Images.url_for_key/1)
+    }
+  end
+
+  defp next_cover(visual_novel_id, excluded_id) do
+    from(c in Image,
+      where: c.visual_novel_id == ^visual_novel_id and c.id != ^excluded_id,
+      order_by: [desc: c.likes_count, desc: c.vndb_votes, asc: c.id],
+      limit: 1,
+      select: map(c, [:id, :is_image_nsfw, :is_image_suggestive])
+    )
+    |> Repo.one()
+  end
+
+  defp execute_removal(cover, plan, storage, purge) do
+    {:ok, _} =
+      Repo.transaction(fn ->
+        if plan.primary?, do: replace_primary(cover, plan.replacement)
+        Repo.delete_all(from(l in ImageLike, where: l.vn_image_id == ^cover.id))
+        Repo.delete_all(from(i in Image, where: i.id == ^cover.id))
+      end)
+
+    deleted =
+      for {key, true} <- plan.objects, into: %{}, do: {key, storage.delete(key)}
+
+    result =
+      Map.merge(plan, %{
+        dry_run: false,
+        deleted: deleted,
+        purge: purge.(plan.purge_urls),
+        search: reindex_vn(cover.visual_novel_id)
+      })
+
+    if Enum.all?(deleted, fn {_key, r} -> r == :ok end) and result.purge == :ok,
+      do: {:ok, result},
+      else: {:error, {:incomplete, result}}
+  end
+
+  defp replace_primary(cover, replacement) do
+    set =
+      case replacement do
+        nil ->
+          [primary_image_id: nil, is_image_nsfw: false, is_image_suggestive: false]
+
+        next ->
+          [
+            primary_image_id: next.id,
+            is_image_nsfw: next.is_image_nsfw || false,
+            is_image_suggestive: next.is_image_suggestive || false
+          ]
+      end
+
+    from(v in VisualNovel,
+      where: v.id == ^cover.visual_novel_id and v.primary_image_id == ^cover.id
+    )
+    |> Repo.update_all(set: [is_cover_pinned: false] ++ set)
   end
 
   defp fetch_vn(id) do

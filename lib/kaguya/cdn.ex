@@ -62,40 +62,57 @@ defmodule Kaguya.Cdn do
   Batches into chunks of #{@max_urls_per_request} (Cloudflare API limit).
   """
   def purge_urls(urls) when is_list(urls) and urls != [] do
-    zone_id = System.get_env("CF_ZONE_ID")
-    api_token = System.get_env("CF_API_TOKEN")
-
-    if zone_id && api_token do
-      Task.start(fn ->
-        urls
-        |> Enum.chunk_every(@max_urls_per_request)
-        |> Enum.each(fn chunk ->
-          try do
-            resp =
-              Req.post!(
-                "https://api.cloudflare.com/client/v4/zones/#{zone_id}/purge_cache",
-                json: %{files: chunk},
-                headers: [
-                  {"Authorization", "Bearer #{api_token}"},
-                  {"Content-Type", "application/json"}
-                ]
-              )
-
-            if resp.status == 200 do
-              Logger.info("[Cdn] Purged #{length(chunk)} URL(s)")
-            else
-              Logger.warning("[Cdn] Purge failed (#{resp.status}): #{inspect(resp.body)}")
-            end
-          rescue
-            e ->
-              Logger.warning("[Cdn] Purge request failed: #{Exception.message(e)}")
-          end
-        end)
-      end)
-    end
+    if configured?(), do: Task.start(fn -> purge_urls_sync(urls) end)
   end
 
   def purge_urls([]), do: :ok
+
+  @doc """
+  Like `purge_urls/1`, but waits for Cloudflare and reports the outcome.
+  Use it where the caller must know the purge happened, such as image takedowns.
+
+  Returns `:ok`, `{:error, :not_configured}`, or `{:error, failures}`.
+  """
+  def purge_urls_sync([]), do: :ok
+
+  def purge_urls_sync(urls) when is_list(urls) do
+    if configured?() do
+      failures =
+        urls
+        |> Enum.chunk_every(@max_urls_per_request)
+        |> Enum.flat_map(&purge_chunk/1)
+
+      if failures == [], do: :ok, else: {:error, failures}
+    else
+      {:error, :not_configured}
+    end
+  end
+
+  defp configured?, do: System.get_env("CF_ZONE_ID") && System.get_env("CF_API_TOKEN") && true
+
+  defp purge_chunk(chunk) do
+    resp =
+      Req.post!(
+        "https://api.cloudflare.com/client/v4/zones/#{System.get_env("CF_ZONE_ID")}/purge_cache",
+        json: %{files: chunk},
+        headers: [
+          {"Authorization", "Bearer #{System.get_env("CF_API_TOKEN")}"},
+          {"Content-Type", "application/json"}
+        ]
+      )
+
+    if resp.status == 200 do
+      Logger.info("[Cdn] Purged #{length(chunk)} URL(s)")
+      []
+    else
+      Logger.warning("[Cdn] Purge failed (#{resp.status}): #{inspect(resp.body)}")
+      [{resp.status, resp.body}]
+    end
+  rescue
+    e ->
+      Logger.warning("[Cdn] Purge request failed: #{Exception.message(e)}")
+      [{:exception, Exception.message(e)}]
+  end
 
   defp character_page_url(slug), do: "#{@site_url}/characters/#{slug}"
   defp producer_page_url(slug), do: "#{@site_url}/producers/#{slug}"

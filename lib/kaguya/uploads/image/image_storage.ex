@@ -113,6 +113,13 @@ defmodule Kaguya.ImageStorage do
   end
 
   @doc """
+  Whether an object exists at the given full key.
+  """
+  def exists?(key) do
+    match?({:ok, _}, S3.head_object(Images.bucket(), key) |> ExAws.request())
+  end
+
+  @doc """
   Delete a single object given its full key.
   """
   def delete(key) do
