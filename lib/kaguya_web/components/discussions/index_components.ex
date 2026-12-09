@@ -820,13 +820,6 @@ defmodule KaguyaWeb.Discussions.IndexComponents do
     """
   end
 
-  # Who replied last, once there are replies: "milk replied yesterday".
-  defp last_replier(%{comments_count: count, last_comment_user: %{username: _} = user})
-       when count > 0,
-       do: user
-
-  defp last_replier(_post), do: nil
-
   attr :user, :map, required: true
   attr :class, :any, default: nil
   attr :sizes, :string, required: true
