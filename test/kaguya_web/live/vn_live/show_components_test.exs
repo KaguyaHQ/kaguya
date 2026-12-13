@@ -3,7 +3,7 @@ defmodule KaguyaWeb.VNLive.Show.ComponentsTest do
 
   alias KaguyaWeb.VNLive.Show.Components
 
-  test "media lightbox exposes previous and next keyboard controls" do
+  test "media lightbox renders hook-owned navigation without server round trips" do
     html =
       render_component(&Components.media_lightbox/1,
         media: %{
@@ -36,16 +36,22 @@ defmodule KaguyaWeb.VNLive.Show.ComponentsTest do
     document = LazyHTML.from_fragment(html)
 
     assert document
-           |> LazyHTML.query("#media-lightbox [data-modal-previous][phx-click='previous_media']")
+           |> LazyHTML.query("#media-gallery[phx-hook='Gallery'][phx-update='ignore']")
            |> Enum.count() == 1
 
-    assert document
-           |> LazyHTML.query("#media-lightbox [data-modal-next][phx-click='next_media']")
-           |> Enum.count() == 1
+    assert document |> LazyHTML.query("#media-lightbox [data-modal-previous]") |> Enum.count() ==
+             1
+
+    assert document |> LazyHTML.query("#media-lightbox [data-modal-next]") |> Enum.count() == 1
 
     assert document
-           |> LazyHTML.query("#media-lightbox [data-media-thumbnail][phx-click='select_media']")
-           |> Enum.count() == 2
+           |> LazyHTML.query(
+             "#media-lightbox [data-media-thumbnail][data-media-index='1'][data-media-src='/images/screenshot-2.webp']"
+           )
+           |> Enum.count() == 1
+
+    assert document |> LazyHTML.query("#media-lightbox [phx-click]") |> Enum.empty?()
+    assert document |> LazyHTML.query("[data-media-counter]") |> LazyHTML.text() =~ "1 of 2"
 
     assert document |> LazyHTML.query("[data-modal-fit]") |> Enum.empty?()
     assert document |> LazyHTML.query("[data-modal-fullscreen]") |> Enum.count() == 1

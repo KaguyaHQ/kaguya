@@ -11,6 +11,22 @@ const Gallery = {
       if (!(event.target instanceof Element)) return
       if (event.target.closest("[data-modal-fullscreen]")) {
         this._toggleFullscreen()
+        return
+      }
+
+      if (event.target.closest("[data-modal-previous]")) {
+        this._show(this._activeIndex() - 1)
+        return
+      }
+
+      if (event.target.closest("[data-modal-next]")) {
+        this._show(this._activeIndex() + 1)
+        return
+      }
+
+      const thumbnail = event.target.closest("[data-media-thumbnail]")
+      if (thumbnail instanceof HTMLElement) {
+        this._show(Number(thumbnail.dataset.mediaIndex))
       }
     }
 
@@ -85,6 +101,43 @@ const Gallery = {
 
   },
 
+  _thumbnails() {
+    return Array.from(this.el.querySelectorAll("[data-media-thumbnail]"))
+  },
+
+  _activeIndex() {
+    return this._thumbnails().findIndex(element => element.dataset.mediaSelected === "true")
+  },
+
+  // Slide changes happen here, not on the server: the gallery is rendered
+  // with phx-update="ignore" and carries every entry's URL on its thumbnails.
+  _show(index) {
+    const thumbnails = this._thumbnails()
+    if (thumbnails.length < 2 || !Number.isInteger(index)) return
+
+    const nextIndex = (index + thumbnails.length) % thumbnails.length
+    const entry = thumbnails[nextIndex]
+
+    thumbnails.forEach((thumbnail, i) => {
+      const selected = i === nextIndex
+      thumbnail.dataset.mediaSelected = String(selected)
+      if (selected) thumbnail.setAttribute("aria-current", "true")
+      else thumbnail.removeAttribute("aria-current")
+    })
+
+    const image = this.el.querySelector("[data-media-image]")
+    if (image) {
+      image.setAttribute("src", entry.dataset.mediaSrc || "")
+      image.setAttribute("alt", entry.dataset.mediaAlt || "Expanded image")
+    }
+
+    const counter = this.el.querySelector("[data-media-counter]")
+    if (counter) counter.textContent = `${nextIndex + 1} of ${thumbnails.length}`
+
+    this._scrollActiveThumbnail()
+    this._preloadAdjacentMedia()
+  },
+
   _toggleFullscreen() {
     if (!document.fullscreenEnabled) return
 
@@ -112,7 +165,7 @@ const Gallery = {
   },
 
   _preloadAdjacentMedia() {
-    const thumbnails = Array.from(this.el.querySelectorAll("[data-media-thumbnail]"))
+    const thumbnails = this._thumbnails()
     const activeIndex = thumbnails.findIndex(element => element.dataset.mediaSelected === "true")
     if (activeIndex < 0 || thumbnails.length < 2) return
 

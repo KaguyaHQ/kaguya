@@ -1015,9 +1015,15 @@ defmodule KaguyaWeb.VNLive.Show.Components do
         aria-label="Close media preview"
       ></button>
 
+      <%!--
+        The Gallery hook owns which image is shown (image, thumbnails, counter),
+        so slide changes are instant instead of a server round trip. The server
+        renders the gallery once per open and never patches it while open.
+      --%>
       <div
         id="media-gallery"
         phx-hook="Gallery"
+        phx-update="ignore"
         data-gallery-fullscreen
         class="pointer-events-none relative flex size-full flex-col p-3 sm:p-5"
       >
@@ -1061,7 +1067,6 @@ defmodule KaguyaWeb.VNLive.Show.Components do
           <button
             :if={@media.count > 1}
             type="button"
-            phx-click="previous_media"
             data-modal-previous
             class="absolute top-1/2 left-0 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/55 text-white shadow-lg backdrop-blur-xl transition hover:scale-105 hover:bg-black/80 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70 sm:left-1"
             aria-label="Previous image"
@@ -1072,7 +1077,6 @@ defmodule KaguyaWeb.VNLive.Show.Components do
           <button
             :if={@media.count > 1}
             type="button"
-            phx-click="next_media"
             data-modal-next
             class="absolute top-1/2 right-0 z-10 flex size-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/10 bg-black/55 text-white shadow-lg backdrop-blur-xl transition hover:scale-105 hover:bg-black/80 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70 sm:right-1"
             aria-label="Next image"
@@ -1092,17 +1096,14 @@ defmodule KaguyaWeb.VNLive.Show.Components do
               :for={{entry, index} <- Enum.with_index(@media.entries)}
               id={"media-thumbnail-#{index}"}
               type="button"
-              phx-click="select_media"
-              phx-value-index={index}
               data-media-thumbnail
+              data-media-index={index}
               data-media-src={entry.src}
+              data-media-alt={entry.alt}
               data-media-selected={if index == @media.index, do: "true", else: "false"}
               class={[
-                "relative shrink-0 snap-center overflow-hidden rounded-lg border-2 bg-white/5 transition focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70",
-                if(index == @media.index,
-                  do: "border-white opacity-100",
-                  else: "border-transparent opacity-55 hover:opacity-90"
-                ),
+                "relative shrink-0 snap-center overflow-hidden rounded-lg border-2 border-transparent bg-white/5 opacity-55 transition hover:opacity-90 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70",
+                "data-[media-selected=true]:border-white data-[media-selected=true]:opacity-100",
                 if(@media.kind == :covers, do: "w-11 sm:w-12", else: "w-20 sm:w-24")
               ]}
               aria-label={"View #{entry.title}"}
@@ -1124,7 +1125,7 @@ defmodule KaguyaWeb.VNLive.Show.Components do
             "flex items-center justify-between gap-3 px-2 py-1",
             @media.count > 1 && "border-t border-white/10 pt-2"
           ]}>
-            <p class="min-w-14 text-sm font-medium text-white/80 tabular-nums">
+            <p data-media-counter class="min-w-14 text-sm font-medium text-white/80 tabular-nums">
               {@media.index + 1} of {@media.count}
             </p>
             <div class="flex items-center gap-1">

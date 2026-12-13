@@ -58,21 +58,6 @@ defmodule KaguyaWeb.VNLive.Show.MediaActions do
   def close_media_lightbox(socket, _params),
     do: {:noreply, assign(socket, media_lightbox: nil)}
 
-  def previous_media(socket, _params),
-    do: {:noreply, shift_media_lightbox(socket, -1)}
-
-  def next_media(socket, _params),
-    do: {:noreply, shift_media_lightbox(socket, 1)}
-
-  def select_media(socket, %{"index" => index}) do
-    case Integer.parse(index) do
-      {index, ""} -> {:noreply, select_media_lightbox(socket, index)}
-      _ -> {:noreply, socket}
-    end
-  end
-
-  def select_media(socket, _params), do: {:noreply, socket}
-
   defp toggle_media_like(socket, tab, item_id, kind) do
     case socket.assigns.current_user do
       %{id: _} = user ->
@@ -113,27 +98,6 @@ defmodule KaguyaWeb.VNLive.Show.MediaActions do
 
       _ ->
         {:noreply, put_flash(socket, :error, "Sign in to like media")}
-    end
-  end
-
-  defp shift_media_lightbox(socket, offset) do
-    case socket.assigns.media_lightbox do
-      %{entries: entries, index: index} = lightbox when length(entries) > 1 ->
-        next_index = rem(index + offset + length(entries), length(entries))
-        assign(socket, media_lightbox: put_media_lightbox_entry(lightbox, next_index))
-
-      _ ->
-        socket
-    end
-  end
-
-  defp select_media_lightbox(socket, index) do
-    case socket.assigns.media_lightbox do
-      %{entries: entries} = lightbox when entries != [] ->
-        assign(socket, media_lightbox: put_media_lightbox_entry(lightbox, index))
-
-      _ ->
-        socket
     end
   end
 
