@@ -154,6 +154,28 @@ defmodule KaguyaWeb.AccountLive.ImportTest do
     assert html =~ ~s(href="/@reader/library")
   end
 
+  test "summary date picker month and year dropdowns sit in a form and navigate" do
+    user = UserFixtures.insert_user!()
+    import = insert_completed_import!(user)
+    [item] = import.result["imported_items"]
+
+    {:ok, view, _html} =
+      live(conn_for(user), "/account/import/summary?import_id=#{import.id}")
+
+    render_click(view, "toggle_import_date_picker", %{"vn-id" => item["id"]})
+
+    picker = "#import-date-form-desktop-#{item["id"]}"
+    # LiveView's JS throws on phx-change from an input that isn't inside a form.
+    assert has_element?(view, "#{picker} select[name=month][phx-change=set_month]")
+    assert has_element?(view, "#{picker} select[name=year][phx-change=set_year]")
+
+    view |> element("#{picker} select[name=month]") |> render_change(%{"month" => "3"})
+    assert has_element?(view, "#{picker} select[name=month] option[value='3'][selected]")
+
+    view |> element("#{picker} select[name=year]") |> render_change(%{"year" => "2020"})
+    assert has_element?(view, "#{picker} select[name=year] option[value='2020'][selected]")
+  end
+
   test "summary falls back to latest completed import" do
     user = UserFixtures.insert_user!()
     insert_completed_import!(user)

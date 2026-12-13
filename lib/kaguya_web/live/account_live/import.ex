@@ -529,14 +529,21 @@ defmodule KaguyaWeb.AccountLive.Import do
         phx-click-away="close_import_date_picker"
         class="border-border-divider dark:bg-surface-elevated absolute top-full right-0 z-200 mt-2 w-fit rounded-[12px] border bg-white p-0 shadow-[0_8px_30px_rgba(0,0,0,0.4)]"
       >
-        <.live_component
-          module={DateRangePicker}
-          id={"import-date-#{@id_suffix}-#{@item.id}"}
-          status={String.upcase(@item.status || "READ")}
-          date_started={@item.date_started}
-          date_finished={@item.date_finished}
-          notify={:import_date_picked}
-        />
+        <%!--
+          The picker's month/year selects use phx-change, which LiveView only
+          sends from inside a form. On the VN page the review form provides
+          one; here this wrapper does. Its buttons are all type="button".
+        --%>
+        <form id={"import-date-form-#{@id_suffix}-#{@item.id}"}>
+          <.live_component
+            module={DateRangePicker}
+            id={"import-date-#{@id_suffix}-#{@item.id}"}
+            status={String.upcase(@item.status || "READ")}
+            date_started={@item.date_started}
+            date_finished={@item.date_finished}
+            notify={:import_date_picked}
+          />
+        </form>
       </div>
     </div>
     """
