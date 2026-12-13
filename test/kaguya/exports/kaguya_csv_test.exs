@@ -109,6 +109,11 @@ defmodule Kaguya.Exports.KaguyaCsvTest do
     assert "lists/normal-picks.csv" in list_files
     assert "lists/tier-picks.csv" in list_files
 
+    normal_list = Repo.get_by!(Kaguya.Lists.List, user_id: user.id, name: "Normal Picks")
+
+    assert archive["lists/normal-picks.csv"] =~
+             "http://localhost:3000/@#{user.username}/list/#{normal_list.slug}"
+
     assert archive["profile.csv"] =~ "Favorite Visual Novels"
     assert archive["profile.csv"] =~ "/vn/#{vn.slug}"
 

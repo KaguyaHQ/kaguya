@@ -385,7 +385,8 @@ defmodule Kaguya.Exports.KaguyaCsv do
       Repo.all(
         from l in VnList,
           where: l.user_id == ^user_id and is_nil(l.hidden_at),
-          order_by: [asc: l.inserted_at, asc: l.name]
+          order_by: [asc: l.inserted_at, asc: l.name],
+          preload: [:user]
       )
 
     lists
@@ -1242,9 +1243,12 @@ defmodule Kaguya.Exports.KaguyaCsv do
   defp vn_url(%{slug: ""}), do: ""
   defp vn_url(%{slug: slug}), do: frontend_url() <> "/vn/" <> slug
 
-  defp list_url(%{slug: nil}), do: ""
-  defp list_url(%{slug: ""}), do: ""
-  defp list_url(%{slug: slug}), do: frontend_url() <> "/lists/" <> slug
+  # Lists live under their owner: /@username/list/slug.
+  defp list_url(%{slug: slug, user: %{username: username}})
+       when is_binary(slug) and slug != "" and is_binary(username) and username != "",
+       do: frontend_url() <> "/@" <> username <> "/list/" <> slug
+
+  defp list_url(_list), do: ""
 
   defp frontend_url do
     :kaguya
