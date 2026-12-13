@@ -271,17 +271,23 @@ defmodule KaguyaWeb.ReviewLive.Show do
   end
 
   def handle_event("toggle_hidden", _params, socket) do
-    with true <- socket.assigns.can_moderate,
-         false <- socket.assigns.is_mine,
-         %{} = review <- socket.assigns.review,
-         {:ok, _} <- toggle_hidden(review) do
-      {:noreply, reload_current(socket)}
-    else
-      false ->
+    %{can_moderate: can_moderate, is_mine: is_mine, review: review} = socket.assigns
+
+    cond do
+      !can_moderate ->
+        {:noreply, put_flash(socket, :error, "Moderator access is required.")}
+
+      is_mine ->
         {:noreply, put_flash(socket, :error, "Moderators can't moderate their own review.")}
 
-      _ ->
-        {:noreply, put_flash(socket, :error, "Moderator access is required.")}
+      !is_map(review) ->
+        {:noreply, socket}
+
+      true ->
+        case toggle_hidden(review) do
+          {:ok, _} -> {:noreply, reload_current(socket)}
+          {:error, reason} -> {:noreply, put_flash(socket, :error, error_message(reason))}
+        end
     end
   end
 

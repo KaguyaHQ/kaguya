@@ -104,6 +104,28 @@ defmodule KaguyaWeb.ReviewLive.ShowTest do
       assert Repo.get!(Review, review.id).likes_count == 0
     end
 
+    test "hide is refused with the right reason for each kind of user" do
+      author = UserFixtures.insert_user!()
+      viewer = UserFixtures.insert_user!()
+      vn = insert_vn!("Hide Messages VN")
+      {:ok, _review} = Reviews.create_review(author.id, vn.id, %{content: long_content("ok")})
+      path = "/@#{author.username}/reviews/#{vn.slug}"
+
+      # The menu doesn't offer Hide in these cases; this is a forged event.
+      {:ok, view, _html} = live(conn_for(viewer), path)
+      assert render_click(view, "toggle_hidden", %{}) =~ "Moderator access is required."
+
+      mod_author =
+        author
+        |> Ecto.Changeset.change(%{mod_reviews: true})
+        |> Repo.update!()
+
+      {:ok, view, _html} = live(conn_for(mod_author), path)
+
+      assert render_click(view, "toggle_hidden", %{}) =~
+               "Moderators can&#39;t moderate their own review."
+    end
+
     test "anonymous like falls back to flash" do
       author = UserFixtures.insert_user!()
       vn = insert_vn!("Anon Like VN")
