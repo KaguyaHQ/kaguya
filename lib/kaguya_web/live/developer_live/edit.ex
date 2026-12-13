@@ -11,6 +11,8 @@ defmodule KaguyaWeb.DeveloperLive.Edit do
     {"Developer", "developer"},
     {"Developer + Publisher", "developer_publisher"},
     {"Publisher", "publisher"},
+    {"Company", "company"},
+    {"Individual", "individual"},
     {"Indie / Amateur", "amateur"}
   ]
 
@@ -168,6 +170,12 @@ defmodule KaguyaWeb.DeveloperLive.Edit do
          |> assign_dirty(form)
          |> put_flash(:error, "Name is required.")}
 
+      duplicate_site = duplicate_link_site(form) ->
+        {:noreply,
+         socket
+         |> assign_dirty(form)
+         |> put_flash(:error, duplicate_site_message(duplicate_site))}
+
       true ->
         summary = ensure_summary(Map.get(form, "summary"), :new)
 
@@ -210,6 +218,12 @@ defmodule KaguyaWeb.DeveloperLive.Edit do
          socket
          |> assign_dirty(form)
          |> put_flash(:error, "No changes detected.")}
+
+      duplicate_site = duplicate_link_site(form) ->
+        {:noreply,
+         socket
+         |> assign_dirty(form)
+         |> put_flash(:error, duplicate_site_message(duplicate_site))}
 
       true ->
         case Revisions.submit_edit(
@@ -341,7 +355,10 @@ defmodule KaguyaWeb.DeveloperLive.Edit do
             >
               <option value="">Unknown</option>
               <option
-                :for={{label, value} <- @producer_type_options}
+                :for={
+                  {label, value} <-
+                    options_with_current(@producer_type_options, @form["producer_type"])
+                }
                 value={value}
                 selected={@form["producer_type"] == value}
               >
@@ -357,7 +374,7 @@ defmodule KaguyaWeb.DeveloperLive.Edit do
               class="bg-surface-elevated border-border-divider rounded-[6px] border px-3 py-2 text-[rgb(var(--foreground-primary))] outline-none"
             >
               <option
-                :for={{label, value} <- @language_options}
+                :for={{label, value} <- options_with_current(@language_options, @form["language"])}
                 value={value}
                 selected={@form["language"] == value}
               >
@@ -406,7 +423,7 @@ defmodule KaguyaWeb.DeveloperLive.Edit do
               class="bg-surface-elevated border-border-divider rounded-[6px] border px-3 py-2 text-sm text-[rgb(var(--foreground-primary))] outline-none"
             >
               <option
-                :for={{label, value} <- @social_site_options}
+                :for={{label, value} <- site_options_with_current(@social_site_options, link["site"])}
                 value={value}
                 selected={link["site"] == value}
               >
@@ -984,6 +1001,37 @@ defmodule KaguyaWeb.DeveloperLive.Edit do
 
   defp blank?(value), do: normalize_text(value) == ""
 
+  # Synced producers carry values the editor doesn't list (type "company",
+  # language "it", link site "enwiki"). Without an option for the current
+  # value the browser falls back to the first option and saving overwrites it.
+  defp options_with_current(options, current) do
+    if current in [nil, ""] or Enum.any?(options, fn {_label, value} -> value == current end),
+      do: options,
+      else: options ++ [{current, current}]
+  end
+
+  defp site_options_with_current(options, site) do
+    if site in [nil, ""] or Enum.any?(options, fn {_label, value} -> value == site end),
+      do: options,
+      else: options ++ [{VndbStorefrontMapper.label(site), site}]
+  end
+
+  # producer_external_links is keyed by (producer_id, site): one link per site.
+  defp duplicate_link_site(form) do
+    form
+    |> Map.get("external_links", [])
+    |> Enum.frequencies_by(& &1["site"])
+    |> Enum.find_value(fn {site, count} -> if count > 1, do: site end)
+  end
+
+  defp duplicate_site_message(site) do
+    label =
+      Enum.find_value(@social_site_options, fn {label, value} -> if value == site, do: label end) ||
+        VndbStorefrontMapper.label(site)
+
+    "Each site can have only one link. Remove the extra #{label} link."
+  end
+
   defp can_edit?(%{can_edit: false}), do: false
   defp can_edit?(%{id: _}), do: true
   defp can_edit?(_), do: false
@@ -1024,6 +1072,10 @@ defmodule KaguyaWeb.DeveloperLive.Edit do
 
   defp format_revision_error(reason) when is_binary(reason), do: reason
   defp format_revision_error(:not_found), do: "Developer not found."
+
+  defp format_revision_error({:duplicate_link_site, site}),
+    do: duplicate_site_message(site)
+
   defp format_revision_error(%Ecto.Changeset{} = changeset), do: format_changeset_error(changeset)
   defp format_revision_error(_), do: "Unable to save developer."
 

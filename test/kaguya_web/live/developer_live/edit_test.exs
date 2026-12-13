@@ -243,6 +243,113 @@ defmodule KaguyaWeb.DeveloperLive.EditTest do
     assert has_element?(view, "#developer-edit-form textarea", "Keep this draft")
   end
 
+  test "saving a synced producer keeps type, language and link sites the editor doesn't list",
+       %{conn: conn} do
+    producer =
+      insert_producer!("Synced Studio")
+      |> Ecto.Changeset.change(%{producer_type: "company", language: "it"})
+      |> Repo.update!()
+
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    Repo.insert_all(ProducerExternalLink, [
+      %{
+        producer_id: producer.id,
+        site: "website",
+        value: "https://synced.example",
+        inserted_at: now,
+        updated_at: now
+      },
+      %{
+        producer_id: producer.id,
+        site: "enwiki",
+        value: "Synced_Studio",
+        inserted_at: now,
+        updated_at: now
+      },
+      %{
+        producer_id: producer.id,
+        site: "jawiki",
+        value: "シンクド",
+        inserted_at: now,
+        updated_at: now
+      }
+    ])
+
+    {:ok, view, _html} =
+      conn
+      |> log_in(insert_user!())
+      |> live(~p"/developer/#{producer.slug}/edit")
+
+    # form/3 submits the values the rendered selects actually hold, as a browser would.
+    assert {:error, {:live_redirect, _}} =
+             view
+             |> form("#developer-edit-form", %{
+               "developer" => %{"description" => "Fixed a typo", "summary" => "Typo fix"}
+             })
+             |> render_submit()
+
+    updated = Repo.get!(Producer, producer.id)
+    assert updated.description == "Fixed a typo"
+    assert updated.producer_type == "company"
+    assert updated.language == "it"
+
+    links =
+      Repo.all(
+        from l in ProducerExternalLink,
+          where: l.producer_id == ^producer.id,
+          order_by: l.site,
+          select: {l.site, l.value}
+      )
+
+    assert links == [
+             {"enwiki", "Synced_Studio"},
+             {"jawiki", "シンクド"},
+             {"website", "https://synced.example"}
+           ]
+  end
+
+  test "two links for the same site show an error instead of crashing", %{conn: conn} do
+    producer = insert_producer!("Two Sites")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in(insert_user!())
+      |> live(~p"/developer/#{producer.slug}/edit")
+
+    html =
+      view
+      |> element("form#developer-edit-form")
+      |> render_submit(%{
+        "developer" => %{
+          "name" => "Two Sites",
+          "summary" => "Add homepages",
+          "external_links" => %{
+            "0" => %{"site" => "website", "value" => "https://jp.example"},
+            "1" => %{"site" => "website", "value" => "https://en.example"}
+          }
+        }
+      })
+
+    assert html =~ "Each site can have only one link"
+
+    assert Repo.aggregate(
+             from(l in ProducerExternalLink, where: l.producer_id == ^producer.id),
+             :count
+           ) == 0
+  end
+
+  test "the context rejects duplicate link sites without raising" do
+    assert {:error, {:duplicate_link_site, "website"}} =
+             Kaguya.Producers.create_from_edit(%{
+               name: "Dup Context",
+               external_links: [
+                 %{site: "website", value: "https://a.example"},
+                 %{site: "website", value: "https://b.example"}
+               ]
+             })
+  end
+
   defp insert_producer!(name) do
     %Producer{}
     |> Producer.changeset(%{name: name})

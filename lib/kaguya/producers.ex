@@ -305,23 +305,37 @@ defmodule Kaguya.Producers do
         :ok
 
       links when is_list(links) ->
-        from(l in ProducerExternalLink, where: l.producer_id == ^producer.id) |> Repo.delete_all()
-        now = DateTime.utc_now() |> DateTime.truncate(:second)
-
-        rows =
-          Enum.map(links, fn l ->
-            %{
-              producer_id: producer.id,
-              site: l.site,
-              value: l.value,
-              inserted_at: now,
-              updated_at: now
-            }
-          end)
-
-        if rows != [], do: Repo.insert_all(ProducerExternalLink, rows)
-        :ok
+        case duplicate_site(links) do
+          nil -> replace_external_links(producer, links)
+          site -> {:error, {:duplicate_link_site, site}}
+        end
     end
+  end
+
+  # producer_external_links is keyed by (producer_id, site).
+  defp duplicate_site(links) do
+    links
+    |> Enum.frequencies_by(& &1.site)
+    |> Enum.find_value(fn {site, count} -> if count > 1, do: site end)
+  end
+
+  defp replace_external_links(producer, links) do
+    from(l in ProducerExternalLink, where: l.producer_id == ^producer.id) |> Repo.delete_all()
+    now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+    rows =
+      Enum.map(links, fn l ->
+        %{
+          producer_id: producer.id,
+          site: l.site,
+          value: l.value,
+          inserted_at: now,
+          updated_at: now
+        }
+      end)
+
+    if rows != [], do: Repo.insert_all(ProducerExternalLink, rows)
+    :ok
   end
 
   # ============================================================================
