@@ -282,8 +282,10 @@ defmodule KaguyaWeb.VNLive.Edit do
 
   @impl true
   def handle_event("search_producers", params, socket) do
-    query = normalize_text(Map.get(params, "producer_query", ""))
-    key = Map.get(params, "release")
+    # phx-change sends the form's fields, not the input's phx-value-* attributes,
+    # so the release key comes from the input name: producer_query[<release key>].
+    {key, query} = producer_search_params(params)
+    query = normalize_text(query)
 
     {:noreply,
      assign(socket,
@@ -1003,6 +1005,15 @@ defmodule KaguyaWeb.VNLive.Edit do
       _ -> []
     end
   end
+
+  defp producer_search_params(%{
+         "_target" => ["producer_query", key],
+         "producer_query" => queries
+       })
+       when is_map(queries),
+       do: {key, Map.get(queries, key, "")}
+
+  defp producer_search_params(_params), do: {nil, ""}
 
   defp duplicate_results(mode, query) when is_nil(mode) or byte_size(query) < 2,
     do: {[], false}

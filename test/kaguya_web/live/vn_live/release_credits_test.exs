@@ -227,7 +227,10 @@ defmodule KaguyaWeb.VNLive.ReleaseCreditsTest do
 
     view
     |> element("#producer-search-#{release.id}")
-    |> render_change(%{"producer_query" => "Visible", "release" => release.id})
+    |> render_change(%{
+      "_target" => ["producer_query", release.id],
+      "producer_query" => %{release.id => "Visible"}
+    })
 
     refute has_element?(view, "#add-producer-#{release.id}-#{hidden.id}")
     [form] = ReleaseForm.load(vn.id, user)
@@ -353,7 +356,10 @@ defmodule KaguyaWeb.VNLive.ReleaseCreditsTest do
   defp add_producer(view, key, producer) do
     view
     |> element("#producer-search-#{key}")
-    |> render_change(%{"producer_query" => producer.name, "release" => key})
+    |> render_change(%{
+      "_target" => ["producer_query", key],
+      "producer_query" => %{key => producer.name}
+    })
 
     view |> element("#add-producer-#{key}-#{producer.id}") |> render_click()
   end

@@ -107,11 +107,10 @@ defmodule KaguyaWeb.VNLive.Edit.Sections do
           <label class="text-foreground-secondary flex flex-col gap-1 text-sm"><span>Add a producer</span><.input
             id={"producer-search-#{release["key"]}"}
             type="text"
-            name="producer_query"
+            name={"producer_query[#{release["key"]}]"}
             value={if @active_key == release["key"], do: @query, else: ""}
             placeholder="Search by name"
             phx-change="search_producers"
-            phx-value-release={release["key"]}
             phx-debounce="250"
             data-unsaved-ignore
           /></label>
@@ -145,7 +144,7 @@ defmodule KaguyaWeb.VNLive.Edit.Sections do
       <p class="text-foreground-secondary mt-3 text-sm">
         Missing a producer? <.link
           id="vn-create-producer"
-          href={~p"/contribute/producer"}
+          href={~p"/contribute/developer"}
           target="_blank"
           class="text-foreground-link underline"
         >Create one in a new tab</.link>, then search again.
