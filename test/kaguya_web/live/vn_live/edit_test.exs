@@ -537,6 +537,20 @@ defmodule KaguyaWeb.VNLive.EditTest do
     refute has_element?(view, "form#vn-edit-form")
   end
 
+  test "Continue stays enabled before the title search has caught up", %{conn: conn} do
+    {:ok, view, _html} = conn |> log_in(insert_user!()) |> live(~p"/contribute/vn")
+
+    view |> element(~s(button[phx-value-mode="jvn"])) |> render_click()
+
+    # The title input debounces for 350ms, so a fast Enter arrives while the
+    # server still thinks the title is empty. A disabled submit button would
+    # make the browser drop that Enter.
+    refute has_element?(view, "#vn-create-start button[type=submit][disabled]")
+
+    view |> form("#vn-create-start", %{"title" => "Fast Typist"}) |> render_submit()
+    assert has_element?(view, "form#vn-edit-form")
+  end
+
   test "selecting AVN mode pre-fills the form with AVN defaults", %{conn: conn} do
     user = insert_user!()
 

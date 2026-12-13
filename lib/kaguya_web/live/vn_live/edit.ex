@@ -733,7 +733,8 @@ defmodule KaguyaWeb.VNLive.Edit do
           <div class="flex justify-end pt-2">
             <button
               type="submit"
-              disabled={@create_mode == nil or String.trim(@dup_query) == ""}
+              disabled={@create_mode == nil}
+              aria-disabled={to_string(String.trim(@dup_query) == "")}
               class={[
                 "inline-flex items-center gap-1 rounded-[6px] border px-4 py-2 text-sm transition-colors",
                 if(@create_mode != nil and String.trim(@dup_query) != "",
