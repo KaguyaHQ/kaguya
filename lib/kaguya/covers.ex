@@ -51,7 +51,7 @@ defmodule Kaguya.Covers do
         record_liked_cover_activity(user_id, cover)
 
         if changed? do
-          reindex_vn(cover.visual_novel_id)
+          refresh_vn(cover.visual_novel_id)
           purge_vn_cdn(cover.visual_novel_id)
         end
 
@@ -92,7 +92,7 @@ defmodule Kaguya.Covers do
         Activities.delete_activity(user_id, :liked_cover, "cover", vn_image_id)
 
         if changed? do
-          reindex_vn(vn_id)
+          refresh_vn(vn_id)
           purge_vn_cdn(vn_id)
         end
 
@@ -303,6 +303,7 @@ defmodule Kaguya.Covers do
           ]
         )
 
+        refresh_vn(visual_novel_id)
         purge_vn_cdn(visual_novel_id)
         {:ok, true}
 
@@ -331,7 +332,7 @@ defmodule Kaguya.Covers do
           ]
         )
 
-        reindex_vn(visual_novel_id)
+        refresh_vn(visual_novel_id)
         purge_vn_cdn(visual_novel_id)
         {:ok, true}
 
@@ -348,7 +349,7 @@ defmodule Kaguya.Covers do
     |> Repo.update_all(set: [is_cover_pinned: false])
 
     maybe_update_primary_image(visual_novel_id)
-    reindex_vn(visual_novel_id)
+    refresh_vn(visual_novel_id)
     purge_vn_cdn(visual_novel_id)
     {:ok, true}
   end
@@ -445,7 +446,7 @@ defmodule Kaguya.Covers do
         dry_run: false,
         deleted: deleted,
         purge: purge.(plan.purge_urls),
-        search: reindex_vn(cover.visual_novel_id)
+        search: refresh_vn(cover.visual_novel_id)
       })
 
     if Enum.all?(deleted, fn {_key, r} -> r == :ok end) and result.purge == :ok,
@@ -501,7 +502,11 @@ defmodule Kaguya.Covers do
     :ok
   end
 
-  defp reindex_vn(visual_novel_id) do
+  # Every cover write changes what the VN page and search show: drop the cached
+  # page core (it carries the cover URLs) and reindex the search document.
+  defp refresh_vn(visual_novel_id) do
+    Kaguya.VisualNovels.VNPageCache.invalidate(visual_novel_id)
+
     vn =
       from(v in VisualNovel,
         where: v.id == ^visual_novel_id,

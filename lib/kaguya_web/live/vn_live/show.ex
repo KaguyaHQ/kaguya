@@ -174,8 +174,8 @@ defmodule KaguyaWeb.VNLive.Show do
             tabs: Data.build_tabs(page_data.vn, page_data),
             loading: false
           )
+          |> load_screenshots(vn, current_user)
           |> maybe_start_tab_async(initial_tab)
-          |> maybe_start_tab_async(:screenshots)
           |> maybe_start_discussions_async(vn, current_user)
           |> maybe_start_viewer_async(vn, current_user)
           |> maybe_start_friends_async(vn, current_user)
@@ -697,6 +697,22 @@ defmodule KaguyaWeb.VNLive.Show do
       end)
     else
       socket
+    end
+  end
+
+  # The screenshot strip sits above the fold, so it renders with the first
+  # HTML instead of waiting for the websocket: the query is a single indexed
+  # read (~1ms). Not cached in VNPageCache, so uploads, removals and
+  # like-driven reordering never show stale thumbnails.
+  defp load_screenshots(socket, vn, current_user) do
+    result =
+      timed_section(:screenshots, fn ->
+        PageData.get_tab(vn, :screenshots, current_user, %{})
+      end)
+
+    case result do
+      {:ok, items} -> put_tab_state(socket, :screenshots, {:ok, items})
+      _ -> maybe_start_tab_async(socket, :screenshots)
     end
   end
 

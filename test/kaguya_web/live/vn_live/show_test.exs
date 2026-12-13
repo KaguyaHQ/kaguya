@@ -27,6 +27,53 @@ defmodule KaguyaWeb.VNLive.ShowTest do
     :ok
   end
 
+  test "the screenshot strip is in the first HTML, with the first row loading eagerly", %{
+    conn: conn
+  } do
+    vn = Repo.insert!(%VisualNovel{title: "Strip VN", slug: "strip-vn", aliases: []})
+
+    shots =
+      for _ <- 1..8 do
+        Repo.insert!(%Kaguya.Screenshots.Screenshot{
+          id: Ecto.UUID.generate(),
+          visual_novel_id: vn.id,
+          is_nsfw: false,
+          is_brutal: false,
+          s3_key: "visual_novels/screenshots/#{Ecto.UUID.generate()}"
+        })
+      end
+
+    # GET is the static render, before any websocket connects.
+    html = conn |> get(~p"/vn/#{vn.slug}") |> html_response(200)
+    doc = LazyHTML.from_document(html)
+
+    strip = LazyHTML.query(doc, "#desktop-screenshot-preview img")
+    assert Enum.count(strip) == length(shots)
+
+    assert strip |> LazyHTML.attribute("loading") ==
+             List.duplicate("eager", 6) ++ List.duplicate("lazy", 2)
+  end
+
+  test "a cover change shows on a cached VN page right away", %{conn: conn} do
+    vn = Repo.insert!(%VisualNovel{title: "Cached Cover", slug: "cached-cover", aliases: []})
+
+    [first, second] =
+      for _ <- 1..2,
+          do:
+            Repo.insert!(%Kaguya.VisualNovels.Image{
+              id: Ecto.UUID.generate(),
+              visual_novel_id: vn.id
+            })
+
+    {:ok, true} = Kaguya.Covers.set_primary_cover(vn.id, first.id)
+    assert conn |> get(~p"/vn/#{vn.slug}") |> html_response(200) =~ first.id
+
+    {:ok, true} = Kaguya.Covers.set_primary_cover(vn.id, second.id)
+    html = conn |> get(~p"/vn/#{vn.slug}") |> html_response(200)
+    assert html =~ second.id
+    refute html =~ first.id
+  end
+
   test "quote search, attribution, and author editing preserve the quote", %{conn: conn} do
     user = UserFixtures.insert_user!()
 

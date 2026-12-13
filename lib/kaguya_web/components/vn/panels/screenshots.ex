@@ -115,7 +115,7 @@ defmodule KaguyaWeb.VN.Panels.Screenshots do
           <img
             src={image_src(screenshot, [:small, :medium])}
             alt=""
-            loading="lazy"
+            loading={if index < 6, do: "eager", else: "lazy"}
             class="aspect-video w-full object-cover transition duration-200 group-hover:scale-105 group-hover:brightness-110"
           />
           <span
