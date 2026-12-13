@@ -79,6 +79,18 @@ defmodule KaguyaWeb.AccountLive.EditProfileTest do
     assert Repo.get!(User, user.id).username == "validation_owner"
   end
 
+  test "clearing the username is rejected and keeps the existing one" do
+    user = UserFixtures.insert_user!(username: "keeps_username", display_name: "Keeper")
+    {:ok, view, _html} = live(conn_for(user), "/account/edit/profile")
+
+    view
+    |> form("#profile-edit-form", %{"profile" => %{"username" => ""}})
+    |> render_submit()
+
+    assert has_element?(view, "#usernameInput[aria-invalid='true']")
+    assert Repo.get!(User, user.id).username == "keeps_username"
+  end
+
   test "accepts a 1024-character bio and rejects a longer bio without losing the draft" do
     user = UserFixtures.insert_user!(username: "bio_limit_owner", bio: "Original bio")
     {:ok, view, _html} = live(conn_for(user), "/account/edit/profile")

@@ -86,6 +86,7 @@ defmodule Kaguya.Users.User do
     |> validate_favorites_limit(:favorite_visual_novels)
     |> cast_embed(:social_links, with: &SocialLinks.changeset/2)
     |> sanitize_display_name()
+    |> validate_username_kept()
     |> validate_length(:username, min: 3, max: 30)
     |> validate_length(:display_name, min: 1, max: 36)
     |> validate_visible_display_name()
@@ -98,6 +99,14 @@ defmodule Kaguya.Users.User do
     )
     |> unique_constraint(:username)
     |> unique_constraint(:email)
+  end
+
+  # A username, once set, backs the user's /@username pages; it can be
+  # changed but not cleared.
+  defp validate_username_kept(changeset) do
+    if changeset.data.username && is_nil(get_field(changeset, :username)),
+      do: add_error(changeset, :username, "can't be blank"),
+      else: changeset
   end
 
   def create_changeset(user, attrs) do
