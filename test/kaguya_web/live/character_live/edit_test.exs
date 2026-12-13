@@ -101,6 +101,7 @@ defmodule KaguyaWeb.CharacterLive.EditTest do
     Repo.insert!(%VNTitle{visual_novel_id: vn.id, title: "Appearance Alias", lang: "en"})
     hidden = vn!("Appearance Hidden", hidden_at: DateTime.utc_now() |> DateTime.truncate(:second))
     {:ok, view, _} = live(conn, ~p"/contribute/character")
+    assert has_element?(view, "#character-vn-search[data-enter-no-submit]")
     render_change(element(view, "#character-vn-search"), %{"appearance_query" => "Appearance"})
     assert has_element?(view, "#appearance_results-#{vn.id}")
     refute has_element?(view, "#appearance_results-#{hidden.id}")

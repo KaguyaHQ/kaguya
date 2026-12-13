@@ -113,6 +113,7 @@ defmodule KaguyaWeb.VNLive.Edit.Sections do
             phx-change="search_producers"
             phx-debounce="250"
             data-unsaved-ignore
+            data-enter-no-submit
           /></label>
           <div :if={@active_key == release["key"]} id={"producer-results-#{release["key"]}"}>
             <button
@@ -496,6 +497,8 @@ defmodule KaguyaWeb.VNLive.Edit.Sections do
             name="relation_query"
             value={@relation_query}
             phx-hook="RelationSearch"
+            data-unsaved-ignore
+            data-enter-no-submit
             phx-debounce="300"
             placeholder="Search by title"
             class="bg-surface-elevated border-border-divider h-10 rounded-[6px] border px-3 py-2 text-[rgb(var(--foreground-primary))] outline-none"

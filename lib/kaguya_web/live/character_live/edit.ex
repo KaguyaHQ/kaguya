@@ -613,6 +613,7 @@ defmodule KaguyaWeb.CharacterLive.Edit do
               type="search"
               name="appearance_query"
               data-unsaved-ignore
+              data-enter-no-submit
               value={@appearance_query}
               phx-change="search_appearance_vns"
               phx-debounce="250"

@@ -225,6 +225,10 @@ defmodule KaguyaWeb.VNLive.ReleaseCreditsTest do
     release = release!(vn, "Original", [credit(producer, true, false)], nil)
     {:ok, view, _} = live(conn, "/vn/#{vn.slug}/edit")
 
+    # Enter in either search box must not submit the edit form (assets/js/events/form.js).
+    assert has_element?(view, "#producer-search-#{release.id}[data-enter-no-submit]")
+    assert has_element?(view, "#vn-relation-search[data-enter-no-submit][data-unsaved-ignore]")
+
     view
     |> element("#producer-search-#{release.id}")
     |> render_change(%{
