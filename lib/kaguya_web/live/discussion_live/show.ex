@@ -158,10 +158,7 @@ defmodule KaguyaWeb.DiscussionLive.Show do
   def handle_event("submit_edit_post", params, socket) do
     with %{id: user_id} <- socket.assigns.current_user,
          post when is_map(post) <- socket.assigns.post,
-         attrs <- %{
-           title: trimmed(params["title"]),
-           content: trimmed(params["content"])
-         },
+         attrs <- edit_post_attrs(params),
          socket <- assign(socket, edit_busy: true),
          {:ok, _updated} <- Discussions.update_post(post.id, user_id, attrs),
          {:ok, payload} <- Data.load_post_page(post.short_id, socket.assigns.current_user) do
@@ -396,6 +393,16 @@ defmodule KaguyaWeb.DiscussionLive.Show do
     end
   end
 
+  # A locked title is rendered as a disabled input, and browsers don't submit
+  # disabled fields. Only send title when the form actually included it.
+  defp edit_post_attrs(params) do
+    attrs = %{content: trimmed(params["content"])}
+
+    if Map.has_key?(params, "title"),
+      do: Map.put(attrs, :title, trimmed(params["title"])),
+      else: attrs
+  end
+
   defp trimmed(value) when is_binary(value), do: String.trim(value)
   defp trimmed(_), do: ""
 
@@ -502,6 +509,7 @@ defmodule KaguyaWeb.DiscussionLive.Show do
         open={@hide_dialog_open}
         item_label="post"
         busy={@hide_busy}
+        error={@hide_error}
         allow_lock_thread={@post && !@post.is_locked}
       />
 

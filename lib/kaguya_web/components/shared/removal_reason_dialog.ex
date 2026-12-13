@@ -37,6 +37,7 @@ defmodule KaguyaWeb.SharedComponents.RemovalReasonDialog do
   attr :open, :boolean, default: false
   attr :item_label, :string, default: "post"
   attr :busy, :boolean, default: false
+  attr :error, :string, default: nil
   attr :allow_lock_thread, :boolean, default: false
   attr :submit_event, :string, default: "submit_hide_post"
   attr :cancel_event, :string, default: "cancel_hide_post"
@@ -87,6 +88,15 @@ defmodule KaguyaWeb.SharedComponents.RemovalReasonDialog do
           phx-hook="RemovalReasonForm"
           class="grid gap-4 p-5"
         >
+          <p
+            :if={@error}
+            id={"#{@id}-error"}
+            role="alert"
+            class="text-sm text-[rgb(var(--semantic-error))]"
+          >
+            {@error}
+          </p>
+
           <label class="grid gap-2">
             <span class="flex items-center gap-2 text-sm font-medium text-[rgb(var(--foreground-secondary))]">
               <Lucide.shield_alert class="size-4" aria-hidden /> Removal reason
