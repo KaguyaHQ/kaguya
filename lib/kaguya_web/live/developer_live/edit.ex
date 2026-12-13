@@ -116,7 +116,7 @@ defmodule KaguyaWeb.DeveloperLive.Edit do
   def handle_event("validate", %{"developer" => attrs}, socket) do
     form =
       attrs
-      |> sanitize_form()
+      |> sanitize_form(:draft)
       |> put_summary(Map.get(attrs, "summary", ""))
 
     {:noreply, assign_dirty(socket, form)}
@@ -627,13 +627,16 @@ defmodule KaguyaWeb.DeveloperLive.Edit do
     }
   end
 
-  defp sanitize_form(attrs) do
+  # :draft (validate) keeps link rows exactly as typed, including blank ones:
+  # a new row would otherwise vanish on the next change, and a half-typed URL
+  # would switch the row's site to Website. Saving normalizes them.
+  defp sanitize_form(attrs, mode \\ :submit) do
     %{
       "name" => normalize_text(Map.get(attrs, "name")),
       "description" => normalize_text(Map.get(attrs, "description")),
       "producer_type" => normalize_text(Map.get(attrs, "producer_type")),
       "language" => normalize_text(Map.get(attrs, "language")),
-      "external_links" => normalize_external_links(Map.get(attrs, "external_links")),
+      "external_links" => sanitize_links(Map.get(attrs, "external_links"), mode),
       "is_hidden" => truthy?(Map.get(attrs, "is_hidden")),
       "is_locked" => truthy?(Map.get(attrs, "is_locked"))
     }
@@ -753,16 +756,34 @@ defmodule KaguyaWeb.DeveloperLive.Edit do
     labels ++ hidden_label ++ lock_label
   end
 
+  defp sanitize_links(links, :submit), do: normalize_external_links(links)
+
+  defp sanitize_links(links, :draft) when is_map(links) do
+    links
+    |> Enum.filter(fn {_idx, link} -> is_map(link) end)
+    |> Enum.sort_by(fn {idx, _} -> link_index(idx) end)
+    |> Enum.map(fn {_idx, link} ->
+      %{
+        "site" => link |> Map.get("site") |> normalize_text() |> String.downcase(),
+        "value" => link |> Map.get("value") |> normalize_text()
+      }
+    end)
+  end
+
+  defp sanitize_links(_links, :draft), do: []
+
+  defp link_index(idx) do
+    case Integer.parse(to_string(idx)) do
+      {value, _} -> value
+      _ -> 0
+    end
+  end
+
   defp normalize_external_links(nil), do: []
 
   defp normalize_external_links(links) when is_map(links) do
     links
-    |> Enum.sort_by(fn {idx, _} ->
-      case Integer.parse(to_string(idx)) do
-        {value, _} -> value
-        _ -> 0
-      end
-    end)
+    |> Enum.sort_by(fn {idx, _} -> link_index(idx) end)
     |> Enum.map(fn {_idx, value} -> value end)
     |> normalize_external_links()
   end

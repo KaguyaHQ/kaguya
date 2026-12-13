@@ -309,6 +309,78 @@ defmodule KaguyaWeb.DeveloperLive.EditTest do
            ]
   end
 
+  test "a new link row survives picking its site first and typing a URL", %{conn: conn} do
+    producer = insert_producer!("Row Studio")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in(insert_user!())
+      |> live(~p"/developer/#{producer.slug}/edit")
+
+    view |> element("#producer-add-link") |> render_click()
+
+    view
+    |> form("#developer-edit-form", %{
+      "developer" => %{"external_links" => %{"0" => %{"site" => "twitter"}}}
+    })
+    |> render_change()
+
+    assert has_element?(
+             view,
+             ~s(select[name="developer[external_links][0][site]"] option[value="twitter"][selected])
+           )
+
+    view
+    |> form("#developer-edit-form", %{
+      "developer" => %{"external_links" => %{"0" => %{"value" => "https:"}}}
+    })
+    |> render_change()
+
+    assert has_element?(
+             view,
+             ~s(select[name="developer[external_links][0][site]"] option[value="twitter"][selected])
+           )
+
+    assert {:error, {:live_redirect, _}} =
+             view
+             |> form("#developer-edit-form", %{
+               "developer" => %{
+                 "summary" => "Add twitter",
+                 "external_links" => %{"0" => %{"value" => "https://x.com/rowstudio"}}
+               }
+             })
+             |> render_submit()
+
+    assert Repo.all(
+             from l in ProducerExternalLink,
+               where: l.producer_id == ^producer.id,
+               select: {l.site, l.value}
+           ) == [{"twitter", "rowstudio"}]
+  end
+
+  test "a blank link row is dropped on save", %{conn: conn} do
+    producer = insert_producer!("Blank Row")
+
+    {:ok, view, _html} =
+      conn
+      |> log_in(insert_user!())
+      |> live(~p"/developer/#{producer.slug}/edit")
+
+    view |> element("#producer-add-link") |> render_click()
+
+    assert {:error, {:live_redirect, _}} =
+             view
+             |> form("#developer-edit-form", %{
+               "developer" => %{"description" => "New", "summary" => "Describe"}
+             })
+             |> render_submit()
+
+    assert Repo.aggregate(
+             from(l in ProducerExternalLink, where: l.producer_id == ^producer.id),
+             :count
+           ) == 0
+  end
+
   test "two links for the same site show an error instead of crashing", %{conn: conn} do
     producer = insert_producer!("Two Sites")
 
