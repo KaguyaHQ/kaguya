@@ -227,10 +227,6 @@ defmodule KaguyaWeb.ListLive.Form do
     handle_event("set_tier_label", %{"id" => id, "label" => label}, socket)
   end
 
-  def handle_event("set_tier_label", %{"tier" => %{"tier_id" => id, "label" => label}}, socket) do
-    handle_event("set_tier_label", %{"id" => id, "label" => label}, socket)
-  end
-
   def handle_event("save_tier_draft", _params, socket) do
     tiers = normalize_tier_draft(socket.assigns.draft_tiers)
     tier_ids = MapSet.new(Enum.map(tiers, & &1.id))
@@ -274,28 +270,12 @@ defmodule KaguyaWeb.ListLive.Form do
     {:noreply, assign_search(socket, query)}
   end
 
-  def handle_event("search", %{"q" => query}, socket) do
-    {:noreply, assign_search(socket, query)}
-  end
-
-  def handle_event("add_vn", %{"id" => vn_id}, socket) do
-    pick_search_vn(socket, vn_id)
-  end
-
   def handle_event("add_item", %{"id" => vn_id}, socket) do
     pick_search_vn(socket, vn_id)
   end
 
-  def handle_event("remove_vn", %{"id" => vn_id}, socket) do
-    remove_item_by_id(socket, vn_id)
-  end
-
   def handle_event("remove_item", %{"id" => vn_id}, socket) do
     remove_item_by_id(socket, vn_id)
-  end
-
-  def handle_event("move_vn", %{"id" => vn_id, "direction" => direction}, socket) do
-    {:noreply, assign_items(socket, move_item(socket.assigns.selected_items, vn_id, direction))}
   end
 
   def handle_event("move_item", %{"index" => index, "direction" => direction}, socket) do
@@ -310,10 +290,6 @@ defmodule KaguyaWeb.ListLive.Form do
   end
 
   def handle_event("layout_changed", payload, socket) do
-    apply_layout_payload(payload, socket)
-  end
-
-  def handle_event("save_layout", payload, socket) do
     apply_layout_payload(payload, socket)
   end
 

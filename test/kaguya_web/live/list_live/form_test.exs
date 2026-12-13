@@ -52,7 +52,7 @@ defmodule KaguyaWeb.ListLive.FormTest do
         }
       })
 
-      render_click(view, "add_vn", %{"id" => vn.id})
+      pick_vn(view, vn)
 
       {:error, {:live_redirect, %{to: to}}} =
         view
@@ -115,6 +115,19 @@ defmodule KaguyaWeb.ListLive.FormTest do
   end
 
   describe "edit" do
+    test "list updates cannot change the owner" do
+      owner = insert_user!()
+      other = insert_user!()
+      vn = insert_vn!("Owned")
+      {:ok, list} = Lists.create_list(%{user_id: owner.id, name: "Mine", vn_ids: [vn.id]})
+
+      list |> List.changeset(%{"user_id" => other.id, "name" => "Renamed"}) |> Repo.update!()
+
+      persisted = Repo.get!(List, list.id)
+      assert persisted.user_id == owner.id
+      assert persisted.name == "Renamed"
+    end
+
     test "saves a description typed in the phone layout", %{conn: conn} do
       user = insert_user!()
       vn = insert_vn!("Only")
@@ -160,8 +173,18 @@ defmodule KaguyaWeb.ListLive.FormTest do
       {:ok, view, _html} =
         conn |> log_in(user) |> live(~p"/@#{user.username}/list/#{list.slug}/edit")
 
-      render_click(view, "add_vn", %{"id" => vn2.id})
-      render_click(view, "move_vn", %{"id" => vn2.id, "direction" => "up"})
+      pick_vn(view, vn2)
+
+      # Dragging vn2 to the front in the layout island.
+      drag_layout(view, %{
+        "display_mode" => "grid",
+        "is_ranked" => true,
+        "tiers" => [],
+        "items" => [
+          %{"item_id" => vn2.id, "position" => 1, "tier_id" => nil, "tier_position" => nil},
+          %{"item_id" => vn1.id, "position" => 2, "tier_id" => nil, "tier_position" => nil}
+        ]
+      })
 
       view
       |> element("form#list-form")
@@ -207,8 +230,8 @@ defmodule KaguyaWeb.ListLive.FormTest do
       {:ok, view, _html} =
         conn |> log_in(user) |> live(~p"/@#{user.username}/list/#{list.slug}/edit")
 
-      render_hook(view, "save_layout", %{
-        "displayMode" => "tier",
+      drag_layout(view, %{
+        "display_mode" => "tier",
         "tiers" => [
           %{"id" => "tier-s", "label" => "S", "color" => "#f87171", "position" => 1},
           %{"id" => "tier-a", "label" => "A", "color" => "#fb923c", "position" => 2}
@@ -217,10 +240,10 @@ defmodule KaguyaWeb.ListLive.FormTest do
           %{
             "item_id" => vn2.id,
             "position" => 1,
-            "tierId" => "tier-s",
-            "tierPosition" => 1
+            "tier_id" => "tier-s",
+            "tier_position" => 1
           },
-          %{"item_id" => vn1.id, "position" => 2, "tierId" => nil, "tierPosition" => nil}
+          %{"item_id" => vn1.id, "position" => 2, "tier_id" => nil, "tier_position" => nil}
         ]
       })
 
@@ -272,15 +295,15 @@ defmodule KaguyaWeb.ListLive.FormTest do
           }
         end)
 
-      render_hook(view, "save_layout", %{
-        "displayMode" => "tier",
+      drag_layout(view, %{
+        "display_mode" => "tier",
         "tiers" => existing_tiers,
         "items" => [
           %{
             "item_id" => vn.id,
             "position" => 1,
-            "tierId" => nil,
-            "tierPosition" => nil
+            "tier_id" => nil,
+            "tier_position" => nil
           }
         ]
       })
@@ -339,8 +362,8 @@ defmodule KaguyaWeb.ListLive.FormTest do
       {:ok, view, _html} =
         conn |> log_in(user) |> live(~p"/@#{user.username}/list/#{list.slug}/edit")
 
-      render_hook(view, "save_layout", %{
-        "displayMode" => "tier",
+      drag_layout(view, %{
+        "display_mode" => "tier",
         "tiers" => [
           %{"id" => "tier-s", "label" => "S", "color" => "#f87171", "position" => 1},
           %{"id" => "tier-a", "label" => "A", "color" => "#fb923c", "position" => 2},
@@ -350,8 +373,8 @@ defmodule KaguyaWeb.ListLive.FormTest do
           %{
             "item_id" => vn.id,
             "position" => 1,
-            "tierId" => "tier-a",
-            "tierPosition" => 1
+            "tier_id" => "tier-a",
+            "tier_position" => 1
           }
         ]
       })
@@ -401,6 +424,19 @@ defmodule KaguyaWeb.ListLive.FormTest do
       assert to == ~p"/@#{user.username}/lists"
       refute Repo.get(List, list.id)
     end
+  end
+
+  # The VNSearch hook pushes the picked result as `add_item`.
+  defp pick_vn(view, vn) do
+    view
+    |> element("#desktop-list-vn-search")
+    |> render_hook("add_item", %{"id" => vn.id, "slug" => vn.slug, "title" => vn.title})
+  end
+
+  # The ListLayoutIsland hook pushes `layout_changed` with this payload shape
+  # (assets/js/list_layout_island.jsx serverLayout/1).
+  defp drag_layout(view, payload) do
+    view |> element("#list-layout-island") |> render_hook("layout_changed", payload)
   end
 
   defp log_in(conn, %User{} = user) do

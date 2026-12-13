@@ -375,11 +375,14 @@ defmodule KaguyaWeb.CommentsComponentTest do
 
   defp insert_list!(user, name) do
     %List{}
-    |> List.changeset(%{
-      user_id: user.id,
-      name: "#{name} #{System.unique_integer([:positive])}",
-      is_public: true
-    })
+    |> List.create_changeset(
+      %{
+        user_id: user.id,
+        name: "#{name} #{System.unique_integer([:positive])}",
+        is_public: true
+      },
+      "vn"
+    )
     |> Repo.insert!()
   end
 

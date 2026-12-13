@@ -487,7 +487,7 @@ defmodule Kaguya.ModerationReasonsTest do
 
   defp insert_list!(author) do
     %List{}
-    |> List.changeset(%{user_id: author.id, name: "Moderated list"})
+    |> List.create_changeset(%{user_id: author.id, name: "Moderated list"}, "vn")
     |> Repo.insert!()
   end
 end

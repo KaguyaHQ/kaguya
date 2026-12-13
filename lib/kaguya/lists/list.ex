@@ -38,18 +38,22 @@ defmodule Kaguya.Lists.List do
 
   @doc """
   Changeset for a new list. `item_type` is set here rather than cast, because
-  it can't change once the list has items.
+  it can't change once the list has items. `user_id` is set here too and never
+  cast, so an update can't move a list to another owner.
   """
   def create_changeset(list, attrs, item_type) do
     list
-    |> change(item_type: item_type)
+    |> change(
+      item_type: item_type,
+      user_id: Map.get(attrs, :user_id) || Map.get(attrs, "user_id")
+    )
     |> changeset(attrs)
   end
 
   @doc false
   def changeset(list, attrs) do
     list
-    |> cast(attrs, [:user_id, :name, :description, :is_ranked, :display_mode, :is_public])
+    |> cast(attrs, [:name, :description, :is_ranked, :display_mode, :is_public])
     |> validate_required([:user_id, :name])
     |> validate_length(:name, max: 100)
     |> validate_length(:description, max: 500)

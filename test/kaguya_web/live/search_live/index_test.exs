@@ -50,7 +50,7 @@ defmodule KaguyaWeb.SearchLive.IndexTest do
     lists =
       for n <- 1..25 do
         %VNList{trending_score: 100.0 - n}
-        |> VNList.changeset(%{user_id: user.id, name: "Trending list #{n}"})
+        |> VNList.create_changeset(%{user_id: user.id, name: "Trending list #{n}"}, "vn")
         |> Repo.insert!()
       end
 
@@ -87,7 +87,7 @@ defmodule KaguyaWeb.SearchLive.IndexTest do
 
   defp insert_list!(user, name, attrs) do
     %VNList{trending_score: 200.0}
-    |> VNList.changeset(%{user_id: user.id, name: name})
+    |> VNList.create_changeset(%{user_id: user.id, name: name}, "vn")
     |> Ecto.Changeset.change(attrs)
     |> Repo.insert!()
   end

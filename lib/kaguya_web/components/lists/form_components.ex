@@ -953,7 +953,11 @@ defmodule KaguyaWeb.Lists.FormComponents do
                 </div>
               </details>
 
-              <form phx-change="set_tier_label" class="min-w-0 flex-1">
+              <form
+                id={"tier-label-form-#{tier.id}"}
+                phx-change="set_tier_label"
+                class="min-w-0 flex-1"
+              >
                 <input type="hidden" name="tier_id" value={tier.id} />
                 <input
                   type="text"
