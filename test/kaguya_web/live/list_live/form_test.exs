@@ -115,6 +115,42 @@ defmodule KaguyaWeb.ListLive.FormTest do
   end
 
   describe "edit" do
+    test "saves a description typed in the phone layout", %{conn: conn} do
+      user = insert_user!()
+      vn = insert_vn!("Only")
+
+      {:ok, list} =
+        Lists.create_list(%{user_id: user.id, name: "Phone", description: "Old", vn_ids: [vn.id]})
+
+      {:ok, view, _html} =
+        conn |> log_in(user) |> live(~p"/@#{user.username}/list/#{list.slug}/edit")
+
+      # form/3 also submits the hidden desktop textarea, still holding "Old",
+      # exactly as a phone browser does.
+      view
+      |> form("#list-form", %{"list" => %{"description_mobile" => "Typed on a phone"}})
+      |> render_submit()
+
+      assert Repo.get!(List, list.id).description == "Typed on a phone"
+    end
+
+    test "saves a description typed in the desktop layout", %{conn: conn} do
+      user = insert_user!()
+      vn = insert_vn!("Only")
+
+      {:ok, list} =
+        Lists.create_list(%{user_id: user.id, name: "Desk", description: "Old", vn_ids: [vn.id]})
+
+      {:ok, view, _html} =
+        conn |> log_in(user) |> live(~p"/@#{user.username}/list/#{list.slug}/edit")
+
+      view
+      |> form("#list-form", %{"list" => %{"description" => "Typed on a desktop"}})
+      |> render_submit()
+
+      assert Repo.get!(List, list.id).description == "Typed on a desktop"
+    end
+
     test "updates list metadata and layout", %{conn: conn} do
       user = insert_user!()
       vn1 = insert_vn!("First")

@@ -162,7 +162,7 @@ defmodule KaguyaWeb.Lists.FormComponents do
             </label>
             <textarea
               id={@form[:description].id <> "-mobile"}
-              name={@form[:description].name}
+              name={@form[:description_mobile].name}
               placeholder="What's this list about?"
               phx-debounce="400"
               class="h-[104px] w-full resize-none rounded-[8px] border border-[rgb(var(--text-field-border))] bg-[rgb(var(--text-field-bg))] px-3.5 py-3 text-sm/5 text-[rgb(var(--foreground-primary))] placeholder:text-[rgb(var(--text-field-placeholder-text))] focus:border-[rgb(var(--text-field-border-focus))] focus:outline-none"

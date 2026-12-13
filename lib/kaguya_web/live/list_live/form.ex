@@ -81,7 +81,7 @@ defmodule KaguyaWeb.ListLive.Form do
 
   @impl true
   def handle_event("validate", %{"list" => attrs}, socket) do
-    {:noreply, assign_form_attrs(socket, attrs)}
+    {:noreply, assign_form_attrs(socket, resolve_description(attrs, socket))}
   end
 
   # The item type is chosen once, on a new list that has no items yet.
@@ -318,6 +318,7 @@ defmodule KaguyaWeb.ListLive.Form do
   end
 
   def handle_event("save", %{"list" => attrs}, socket) do
+    attrs = resolve_description(attrs, socket)
     form_attrs = Data.normalize_form_attrs(attrs)
     layout = layout_for_submit(socket, form_attrs)
     current_user = socket.assigns.current_user
@@ -751,6 +752,21 @@ defmodule KaguyaWeb.ListLive.Form do
 
     assign(socket, initial_signature: editor_signature(socket), dirty?: false)
   end
+
+  # The form renders the description twice (phone and desktop layouts, one
+  # hidden by CSS), and hidden fields are still submitted. The phone copy is
+  # named description_mobile; whichever copy differs from the current value
+  # is the one the user edited.
+  defp resolve_description(%{"description_mobile" => mobile} = attrs, socket) do
+    current = Map.get(socket.assigns.form_attrs, "description", "") || ""
+    desktop = Map.get(attrs, "description", current)
+
+    attrs
+    |> Map.delete("description_mobile")
+    |> Map.put("description", if(mobile != current, do: mobile, else: desktop))
+  end
+
+  defp resolve_description(attrs, _socket), do: attrs
 
   defp assign_form_attrs(socket, attrs) do
     existing = socket.assigns.form_attrs
