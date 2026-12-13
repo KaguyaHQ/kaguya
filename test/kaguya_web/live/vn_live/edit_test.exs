@@ -98,6 +98,38 @@ defmodule KaguyaWeb.VNLive.EditTest do
     assert titles == [{"ja", "Mahoutsukai no Yoru", "Mahoutsukai no Yoru", true}]
   end
 
+  test "editing an AVN entry keeps screenshot Brutal flags it doesn't render", %{conn: conn} do
+    vn = insert_vn!("Western VN", "western-vn", is_avn: true)
+    insert_title!(vn, "en", "Western VN")
+    brutal = insert_screenshot!(vn, false, true)
+    plain = insert_screenshot!(vn, false, false)
+
+    {:ok, view, _html} = conn |> log_in(insert_user!()) |> live(~p"/vn/#{vn.slug}/edit")
+
+    refute has_element?(view, ~s(input[name="vn[screenshots][0][is_brutal]"]))
+
+    view
+    |> form("#vn-edit-form", %{"vn" => %{"description" => "Typo fixed", "summary" => "Typo"}})
+    |> render_submit()
+
+    assert Repo.get!(VisualNovel, vn.id).description == "Typo fixed"
+    assert Repo.get!(Screenshot, brutal.id).is_brutal == true
+    assert Repo.get!(Screenshot, plain.id).is_brutal == false
+  end
+
+  test "a VN edit cannot remove another VN's screenshot" do
+    vn = insert_vn!("Editor VN", "editor-vn")
+    other = insert_vn!("Other Shots", "other-shots")
+    own = insert_screenshot!(vn, false, false)
+    foreign = insert_screenshot!(other, false, false)
+
+    assert {:ok, _} =
+             Kaguya.VisualNovels.apply_edit(vn, %{removed_screenshot_ids: [own.id, foreign.id]})
+
+    assert Repo.get(Screenshot, own.id) == nil
+    assert Repo.get(Screenshot, foreign.id)
+  end
+
   test "submits relations and media edits", %{conn: conn} do
     vn = insert_vn!("Media VN", "media-vn")
     related = insert_vn!("Related VN", "related-vn")

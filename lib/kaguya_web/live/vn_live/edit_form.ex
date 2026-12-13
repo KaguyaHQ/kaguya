@@ -441,18 +441,30 @@ defmodule KaguyaWeb.VNLive.Edit.Form do
   defp normalize_screenshots(nil, current_screenshots), do: current_screenshots
 
   defp normalize_screenshots(screenshots, current_screenshots) when is_map(screenshots) do
+    current_by_id = Map.new(current_screenshots || [], &{&1["id"], &1})
+
     screenshots
     |> Enum.sort_by(fn {index, _row} -> String.to_integer(index) end)
     |> Enum.map(fn {_index, row} ->
+      id = normalize_text(Map.get(row, "id"))
+
       %{
-        "id" => normalize_text(Map.get(row, "id")),
+        "id" => id,
         "thumbnail_url" => normalize_text(Map.get(row, "thumbnail_url")),
         "is_nsfw" => truthy?(Map.get(row, "is_nsfw")),
-        "is_brutal" => truthy?(Map.get(row, "is_brutal")),
+        "is_brutal" => brutal_flag(row, Map.get(current_by_id, id)),
         "removed" => false
       }
     end)
     |> merge_removed_flags(current_screenshots)
+  end
+
+  # The Brutal checkbox isn't rendered for AVN entries, so the field is absent
+  # from the params. Keep the stored flag rather than reading absence as false.
+  defp brutal_flag(row, current) do
+    if Map.has_key?(row, "is_brutal"),
+      do: truthy?(row["is_brutal"]),
+      else: (current && current["is_brutal"]) == true
   end
 
   defp normalize_covers(nil, current_covers), do: current_covers

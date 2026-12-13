@@ -1216,8 +1216,8 @@ defmodule Kaguya.VisualNovels do
 
   defp sync_covers(_vn, _changes), do: :ok
 
-  defp remove_screenshots(_vn, %{removed_screenshot_ids: ids}) when is_list(ids) and ids != [] do
-    from(s in Screenshot, where: s.id in ^ids)
+  defp remove_screenshots(vn, %{removed_screenshot_ids: ids}) when is_list(ids) and ids != [] do
+    from(s in Screenshot, where: s.id in ^ids and s.visual_novel_id == ^vn.id)
     |> Repo.delete_all()
 
     :ok
