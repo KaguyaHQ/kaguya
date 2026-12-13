@@ -138,6 +138,16 @@ defmodule Kaguya.ReportsTest do
                expected_path
     end
 
+    test "points release reports at the release in the VN editor" do
+      vn = insert_vn!()
+
+      release =
+        Repo.insert!(%Kaguya.Releases.Release{visual_novel_id: vn.id, title: "Reported release"})
+
+      assert Reports.entity_path_for_report(%{entity_type: "release", entity_id: release.id}) ==
+               "/vn/#{vn.slug}/edit#vn-release-#{release.id}"
+    end
+
     test "returns nil instead of raising for malformed target ids" do
       assert Reports.entity_path_for_report(%{entity_type: "post", entity_id: "not-a-uuid"}) ==
                nil

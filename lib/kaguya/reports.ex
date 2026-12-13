@@ -251,7 +251,8 @@ defmodule Kaguya.Reports do
   defp entity_path("release", id) do
     case safe_get(Release, id) |> Repo.preload(:visual_novel) do
       %{id: release_id, visual_novel: %{slug: slug}} when is_binary(slug) ->
-        "/vn/#{slug}/release/#{release_id}/edit"
+        # Releases have no page of their own; they're edited in the VN editor.
+        "/vn/#{slug}/edit#vn-release-#{release_id}"
 
       _ ->
         nil
